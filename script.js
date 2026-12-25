@@ -236,11 +236,66 @@
   class LevelManager {
     constructor() {
       this.levels = [
-        { id: 1, name: "FIRST LIGHT", targetShards: 10, targetIons: 8, spawnInterval: 1.5, speed: 75, betaChance: 0.2 },
-        { id: 2, name: "SHADOW APPROACH", targetShards: 16, targetIons: 12, spawnInterval: 1.15, speed: 98, betaChance: 0.4 },
-        { id: 3, name: "TWIN ECLIPSE", targetShards: 22, targetIons: 16, spawnInterval: 0.9, speed: 120, betaChance: 0.5 },
-        { id: 4, name: "COSMIC INSTABILITY", targetShards: 28, targetIons: 20, spawnInterval: 0.75, speed: 145, betaChance: 0.5 },
-        { id: 5, name: "FINAL ECLIPSE", targetShards: 36, targetIons: 25, spawnInterval: 0.62, speed: 165, betaChance: 0.5 }
+        {
+          id: 1,
+          name: "FIRST LIGHT",
+          desc: "Beginner Training Observatory. Learn alignment & deliver 8 ions.",
+          difficulty: "EASY",
+          bg: "linear-gradient(135deg, #0ea5e9, #6366f1)",
+          targetShards: 10,
+          targetIons: 8,
+          spawnInterval: 1.5,
+          speed: 75,
+          betaChance: 0.2
+        },
+        {
+          id: 2,
+          name: "SHADOW APPROACH",
+          desc: "Moving solar penumbra & limited energy. Deliver 12 ions.",
+          difficulty: "EASY-MED",
+          bg: "linear-gradient(135deg, #6366f1, #a855f7)",
+          targetShards: 16,
+          targetIons: 12,
+          spawnInterval: 1.15,
+          speed: 98,
+          betaChance: 0.4
+        },
+        {
+          id: 3,
+          name: "TWIN ECLIPSE",
+          desc: "Dual ion streams & rotating energy field. Deliver 16 ions.",
+          difficulty: "MEDIUM",
+          bg: "linear-gradient(135deg, #06b6d4, #eab308)",
+          targetShards: 22,
+          targetIons: 16,
+          spawnInterval: 0.9,
+          speed: 120,
+          betaChance: 0.5
+        },
+        {
+          id: 4,
+          name: "COSMIC INSTABILITY",
+          desc: "Crimson-purple storm, energy shortages & 90s timer. Deliver 20 ions.",
+          difficulty: "HARD",
+          bg: "linear-gradient(135deg, #e11d48, #9333ea)",
+          targetShards: 28,
+          targetIons: 20,
+          spawnInterval: 0.75,
+          speed: 145,
+          betaChance: 0.5
+        },
+        {
+          id: 5,
+          name: "FINAL ECLIPSE",
+          desc: "Massive golden eclipse & 3 ion streams. Deliver 25 ions.",
+          difficulty: "VERY HARD",
+          bg: "linear-gradient(135deg, #f59e0b, #ef4444)",
+          targetShards: 36,
+          targetIons: 25,
+          spawnInterval: 0.62,
+          speed: 165,
+          betaChance: 0.5
+        }
       ];
       this.currentIndex = 0;
     }
@@ -523,6 +578,8 @@
       this.spawnTimer = 0;
       this.lastTime = 0;
 
+      // Load saved level progress
+      this.progress = this._loadProgress();
       this._bindUI();
       this._bindInputActions();
       this.stateManager.syncHUD(1, this.levelManager.total);
@@ -543,6 +600,55 @@
       return stars;
     }
 
+    _loadProgress() {
+      try {
+        const raw = localStorage.getItem("g1349_progress");
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { unlocked: 1, stars: {} };
+    }
+
+    _saveProgress() {
+      try {
+        localStorage.setItem("g1349_progress", JSON.stringify(this.progress));
+      } catch (e) {}
+    }
+
+    _renderLevelGrid(onSelectClose) {
+      const levelGrid = document.getElementById("level-grid");
+      if (!levelGrid) return;
+      levelGrid.innerHTML = "";
+      this.levelManager.levels.forEach((lvl, idx) => {
+        const unlocked = lvl.id <= this.progress.unlocked;
+        const stars = this.progress.stars[lvl.id] || 0;
+        const completed = stars > 0;
+        const starStr = "★".repeat(stars) + "☆".repeat(3 - stars);
+
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = `level-card${unlocked ? "" : " locked"}`;
+        card.disabled = !unlocked;
+        card.innerHTML = `
+          <div class="level-thumb" style="background: ${lvl.bg}">0${lvl.id}</div>
+          <div class="level-info">
+            <div class="level-card-title">${lvl.name} <span class="level-card-meta">• ${lvl.difficulty}</span></div>
+            <div class="level-card-desc">${lvl.desc}</div>
+          </div>
+          <div class="level-badges">
+            <span class="level-stars">${starStr}</span>
+            <span class="level-status">${!unlocked ? "LOCKED" : completed ? "COMPLETED" : "UNLOCKED"}</span>
+          </div>
+        `;
+        if (unlocked) {
+          card.addEventListener("click", () => {
+            if (onSelectClose) onSelectClose();
+            this.startNewGame(idx);
+          });
+        }
+        levelGrid.appendChild(card);
+      });
+    }
+
     _bindUI() {
       document.getElementById("btn-start").addEventListener("click", () => {
         this.audio.unlock();
@@ -560,19 +666,7 @@
       };
 
       // Populate Level Selection grid
-      const levelGrid = document.getElementById("level-grid");
-      levelGrid.innerHTML = "";
-      this.levelManager.levels.forEach((lvl, idx) => {
-        const card = document.createElement("button");
-        card.type = "button";
-        card.className = "level-card";
-        card.innerHTML = `<span class="level-card-title">SECTOR 0${lvl.id} // ${lvl.name}</span><span class="level-card-meta">${lvl.targetShards} SHARDS</span>`;
-        card.addEventListener("click", () => {
-          closeModals();
-          this.startNewGame(idx);
-        });
-        levelGrid.appendChild(card);
-      });
+      this._renderLevelGrid(closeModals);
 
       document.getElementById("btn-levels").addEventListener("click", () => openModal("overlay-levels"));
       document.getElementById("btn-levels-back").addEventListener("click", closeModals);
@@ -932,6 +1026,16 @@
       const ionObjectiveDone = level.id <= 5 && this.ionsDelivered >= this.targetIons;
       if (ionObjectiveDone || (this.clearedInLevel >= level.targetShards && this.shards.length === 0)) {
         this.audio.playLevelClear();
+        const earnedStars = this.crystalStability >= 80 ? 3 : this.crystalStability >= 50 ? 2 : 1;
+        this.progress.stars[level.id] = Math.max(this.progress.stars[level.id] || 0, earnedStars);
+        if (level.id >= this.progress.unlocked && level.id < this.levelManager.total) {
+          this.progress.unlocked = level.id + 1;
+        }
+        this._saveProgress();
+        this._renderLevelGrid(() => {
+          document.getElementById("overlay-levels").classList.remove("active");
+        });
+
         if (this.levelManager.hasNext()) {
           document.getElementById("level-complete-title").textContent = `SECTOR 0${level.id} COMPLETE`;
           document.getElementById("level-complete-stats").textContent = `${level.name} — Score: ${this.stateManager.score}`;
