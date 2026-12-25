@@ -23,6 +23,11 @@
     constructor() {
       this.ctx = null;
       this.enabled = true;
+      this.muted = false;
+      this.sfxVolume = 0.8;
+      this.musicVolume = 0.5;
+      this.musicOsc = null;
+      this.musicGain = null;
     }
 
     unlock() {
@@ -36,10 +41,37 @@
       if (this.ctx && this.ctx.state === "suspended") {
         this.ctx.resume().catch(() => {});
       }
+      this.startMusic();
+    }
+
+    startMusic() {
+      if (!this.ctx || this.musicOsc) return;
+      try {
+        this.musicOsc = this.ctx.createOscillator();
+        this.musicGain = this.ctx.createGain();
+        this.musicOsc.type = "sine";
+        this.musicOsc.frequency.setValueAtTime(65.41, this.ctx.currentTime); // Deep C2 space drone
+        this._syncMusicGain();
+        this.musicOsc.connect(this.musicGain);
+        this.musicGain.connect(this.ctx.destination);
+        this.musicOsc.start();
+      } catch (e) {}
+    }
+
+    _syncMusicGain() {
+      if (!this.musicGain || !this.ctx) return;
+      const vol = this.enabled && !this.muted ? 0.03 * this.musicVolume : 0;
+      this.musicGain.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.08);
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      this._syncMusicGain();
+      return this.muted;
     }
 
     playTone(freq, duration, type = "sine", volume = 0.08, slideTo = null) {
-      if (!this.enabled || !this.ctx) return;
+      if (!this.enabled || this.muted || !this.ctx) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -50,13 +82,37 @@
         osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
       }
 
-      gain.gain.setValueAtTime(volume, now);
+      const scaledVol = Math.max(0.001, volume * this.sfxVolume);
+      gain.gain.setValueAtTime(scaledVol, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
       osc.connect(gain);
       gain.connect(this.ctx.destination);
       osc.start(now);
       osc.stop(now + duration);
+    }
+
+    playClick() {
+      this.playTone(720, 0.05, "sine", 0.05, 520);
+    }
+
+    playIonDeliver() {
+      this.playTone(660, 0.08, "sine", 0.05, 880);
+    }
+
+    playWarning() {
+      this.playTone(320, 0.14, "sawtooth", 0.05, 240);
+    }
+
+    playGameOver() {
+      this.playTone(220, 0.25, "sawtooth", 0.08, 110);
+      setTimeout(() => this.playTone(140, 0.35, "sawtooth", 0.08, 65), 180);
+    }
+
+    playVictory() {
+      [523, 659, 784, 1046].forEach((f, i) => {
+        setTimeout(() => this.playTone(f, 0.22, "triangle", 0.08), i * 130);
+      });
     }
 
     playFire(polarity) {
@@ -677,10 +733,20 @@
       document.getElementById("btn-settings").addEventListener("click", () => openModal("overlay-settings"));
       document.getElementById("btn-settings-back").addEventListener("click", () => {
         this.audio.enabled = document.getElementById("setting-sfx").checked;
+        this.audio.sfxVolume = Number(document.getElementById("setting-sfx-vol").value) / 100;
+        this.audio.musicVolume = Number(document.getElementById("setting-music-vol").value) / 100;
+        this.audio._syncMusicGain();
         this.particlesEnabled = document.getElementById("setting-particles").checked;
         const highStars = document.getElementById("setting-stars").checked;
         this.stars = this._createStarfield(highStars ? 95 : 35);
+        this.audio.playClick();
         closeModals();
+      });
+
+      document.getElementById("btn-mute").addEventListener("click", (e) => {
+        this.audio.unlock();
+        const muted = this.audio.toggleMute();
+        e.currentTarget.textContent = muted ? "🔇" : "🔊";
       });
 
       document.getElementById("btn-credits").addEventListener("click", () => openModal("overlay-credits"));
@@ -1081,9 +1147,11 @@
       const stats = document.getElementById("gameover-stats");
 
       if (victory) {
+        this.audio.playVictory();
         eyebrow.textContent = "ALL SECTORS STABILIZED";
         title.textContent = "QUADRUPOLE VICTORY";
       } else {
+        this.audio.playGameOver();
         eyebrow.textContent = "CORE BREACH";
         title.textContent = "ECLIPSE COLLAPSE";
       }

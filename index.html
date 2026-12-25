@@ -48,6 +48,7 @@
       </div>
       <span id="hud-polarity" class="hud-value polarity-alpha" style="display:none">ALPHA (+)</span>
       <div class="hud-group">
+        <button id="btn-mute" class="hud-btn" type="button" title="Mute / Unmute Audio">🔊</button>
         <button id="btn-pause" class="hud-btn" type="button" title="Pause (P / Esc)">PAUSE</button>
         <button id="btn-restart-hud" class="hud-btn" type="button" title="Restart (R)">RESTART</button>
       </div>
@@ -131,6 +132,14 @@
             <label class="setting-row">
               <span>Synthesized Audio (SFX)</span>
               <input id="setting-sfx" type="checkbox" checked />
+            </label>
+            <label class="setting-row">
+              <span>SFX Volume</span>
+              <input id="setting-sfx-vol" type="range" min="0" max="100" value="80" />
+            </label>
+            <label class="setting-row">
+              <span>Music Volume</span>
+              <input id="setting-music-vol" type="range" min="0" max="100" value="50" />
             </label>
             <label class="setting-row">
               <span>High-Density Starfield</span>
