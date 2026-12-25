@@ -832,6 +832,36 @@
         this.startNewGame(this.levelManager.currentIndex);
       });
 
+      // Bottom Control Deck: Umbra & Penumbra sliders + activation buttons
+      const umbraSlider = document.getElementById("umbra-slider");
+      const penumbraSlider = document.getElementById("penumbra-slider");
+      if (umbraSlider) {
+        umbraSlider.addEventListener("input", (e) => {
+          this.umbraField = Number(e.target.value) / 100;
+          this._showFeedback(`UMBRA ALIGNMENT: ${e.target.value}%`);
+        });
+      }
+      if (penumbraSlider) {
+        penumbraSlider.addEventListener("input", (e) => {
+          this.penumbraField = Number(e.target.value) / 100;
+          this._showFeedback(`PENUMBRA ALIGNMENT: ${e.target.value}%`);
+        });
+      }
+      document.getElementById("btn-umbra-activate")?.addEventListener("click", () => {
+        this.audio.unlock();
+        this.stateManager.polarity = POLARITY.ALPHA;
+        this.audio.playInvert();
+        this._firePulse();
+        this._showFeedback("UMBRA ALPHA (+) ACTIVATED");
+      });
+      document.getElementById("btn-penumbra-activate")?.addEventListener("click", () => {
+        this.audio.unlock();
+        this.stateManager.polarity = POLARITY.BETA;
+        this.audio.playInvert();
+        this._firePulse();
+        this._showFeedback("PENUMBRA BETA (-) ACTIVATED");
+      });
+
       document.getElementById("btn-resume").addEventListener("click", () => {
         this.togglePause();
       });
@@ -1194,6 +1224,15 @@
         const s = String(Math.floor(this.missionTime % 60)).padStart(2, "0");
         timerEl.textContent = `${m}:${s}`;
       }
+
+      const uStrength = document.getElementById("umbra-strength");
+      const pStrength = document.getElementById("penumbra-strength");
+      const uSlider = document.getElementById("umbra-slider");
+      const pSlider = document.getElementById("penumbra-slider");
+      if (uStrength) uStrength.textContent = `FIELD: ${Math.round(this.umbraField * 100)}%`;
+      if (pStrength) pStrength.textContent = `FIELD: ${Math.round(this.penumbraField * 100)}%`;
+      if (uSlider && document.activeElement !== uSlider) uSlider.value = Math.round(this.umbraField * 100);
+      if (pSlider && document.activeElement !== pSlider) pSlider.value = Math.round(this.penumbraField * 100);
 
       // Check level completion (shards cleared OR Level 1-5 ion delivery objective)
       const ionObjectiveDone = level.id <= 5 && this.ionsDelivered >= this.targetIons;
@@ -1721,7 +1760,30 @@
         this.stateManager.polarity === POLARITY.BETA
       );
 
-      // 10. Ambient energy particles
+      // 9. Energy generators (left & right glowing coils)
+      [52, w - 52].forEach((gx, idx) => {
+        ctx.save();
+        ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.strokeStyle = idx === 0 ? "#a855f7" : "#facc15";
+        ctx.lineWidth = 2;
+        ctx.fillRect(gx - 18, 282, 36, 42);
+        ctx.strokeRect(gx - 18, 282, 36, 42);
+        ctx.fillStyle = idx === 0 ? "rgba(168, 85, 247, 0.65)" : "rgba(250, 204, 21, 0.65)";
+        ctx.fillRect(gx - 10, 290, 20, 26);
+        ctx.restore();
+      });
+
+      // 10. Ion destination target (central collector ring)
+      ctx.save();
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.arc(w / 2, 462, 22, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Ambient energy particles
       for (let i = 0; i < 14; i++) {
         const px = ((i * 73 + this.envTime * 22) % (w - 40)) + 20;
         const py = h - ((i * 47 + this.envTime * 35) % (h - 40)) - 20;

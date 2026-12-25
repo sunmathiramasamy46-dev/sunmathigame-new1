@@ -211,6 +211,39 @@
         </div>
       </section>
     </main>
+
+    <footer class="control-deck" aria-label="Quadrupole Controls">
+      <div class="ctrl-panel ctrl-umbra">
+        <div class="ctrl-header">
+          <span class="ctrl-title">UMBRA CONTROL</span>
+          <span id="umbra-strength" class="ctrl-badge">FIELD: 50%</span>
+        </div>
+        <label class="ctrl-slider-row">
+          <span>ALIGNMENT</span>
+          <input id="umbra-slider" type="range" min="0" max="100" value="50" />
+        </label>
+        <button id="btn-umbra-activate" class="ctrl-btn ctrl-btn-umbra" type="button">ACTIVATE ALPHA (+)</button>
+      </div>
+
+      <div class="ctrl-panel ctrl-center">
+        <div class="ctrl-title">MISSION BRIEFING</div>
+        <p id="ctrl-instructions" class="ctrl-desc">
+          Balance the crystal with <strong>WASD / Arrows</strong>. Tune <strong>UMBRA</strong> &amp; <strong>PENUMBRA</strong> sliders to focus ions.
+        </p>
+      </div>
+
+      <div class="ctrl-panel ctrl-penumbra">
+        <div class="ctrl-header">
+          <span class="ctrl-title">PENUMBRA CONTROL</span>
+          <span id="penumbra-strength" class="ctrl-badge">FIELD: 50%</span>
+        </div>
+        <label class="ctrl-slider-row">
+          <span>ALIGNMENT</span>
+          <input id="penumbra-slider" type="range" min="0" max="100" value="50" />
+        </label>
+        <button id="btn-penumbra-activate" class="ctrl-btn ctrl-btn-penumbra" type="button">ACTIVATE BETA (-)</button>
+      </div>
+    </footer>
   </div>
 
   <script src="script.js"></script>
