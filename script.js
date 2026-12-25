@@ -499,7 +499,9 @@
       ];
       this.envTime = 0;
       this.beamAngle = 0;
-      this.crystalProgress = 0;
+      this.crystalPos = 0; // -135..135 along beam
+      this.crystalVel = 0;
+      this.crystalStability = 100;
       this.sliderValue = 0.5; // 0..1 interactive alignment slider
       this.umbraField = 0.5;
       this.penumbraField = 0.5;
@@ -702,6 +704,9 @@
       this.spawnedInLevel = 0;
       this.clearedInLevel = 0;
       this.spawnTimer = 0.5;
+      this.crystalPos = 0;
+      this.crystalVel = 0;
+      this.crystalStability = 100;
 
       this.stateManager.setState(GAME_STATES.PLAYING);
       this.stateManager.syncHUD(this.levelManager.current.id, this.levelManager.total);
@@ -769,7 +774,6 @@
 
     _update(dt) {
       this.envTime += dt;
-      this.crystalProgress = (this.crystalProgress + dt * 0.14) % 1;
 
       for (const c of this.celestials) {
         c.x += c.speed * dt;
@@ -799,6 +803,7 @@
       }
 
       this._updateIons(dt);
+      this._updateCrystal(dt);
 
       // Aim toward mouse
       this.player.angle = Math.atan2(
@@ -915,6 +920,33 @@
       }
       stats.textContent = `Final Score: ${this.stateManager.score}`;
       this.stateManager.setState(victory ? GAME_STATES.VICTORY : GAME_STATES.GAME_OVER);
+    }
+
+    _updateCrystal(dt) {
+      // Smooth incline physics: crystal slides along the tilting beam
+      const gravityAccel = Math.sin(this.beamAngle) * 340;
+      this.crystalVel = (this.crystalVel + gravityAccel * dt) * Math.pow(0.92, dt * 60);
+      this.crystalPos += this.crystalVel * dt;
+
+      const dist = Math.abs(this.crystalPos);
+      if (dist <= 32) {
+        // Near center: restore stability gradually
+        this.crystalStability = Math.min(100, this.crystalStability + dt * 10);
+      } else if (dist > 70) {
+        // Unstable zone: reduce stability
+        this.crystalStability = Math.max(0, this.crystalStability - dt * (12 + (dist - 70) * 0.2));
+      }
+
+      // Failure condition: crystal falls off beam or shatters
+      if (dist > 148 || this.crystalStability <= 0) {
+        this.audio.playDamage();
+        if (this.particlesEnabled) {
+          this.particles.emit(this.canvas.width / 2, this.canvas.height - 54, "#f43f5e", 24);
+        }
+        this._triggerGameOver(false);
+        document.getElementById("gameover-eyebrow").textContent = "PAYLOAD LOST";
+        document.getElementById("gameover-title").textContent = "CRYSTAL SHATTERED";
+      }
     }
 
     _updateIons(dt) {
@@ -1128,25 +1160,7 @@
       ctx.stroke();
       ctx.restore();
 
-      // 6. Glowing crystal payload (travels along central chamber)
-      const cx = w / 2 + Math.sin(this.envTime * 0.9) * 110;
-      const cy = 462 + Math.cos(this.envTime * 1.8) * 6;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.fillStyle = "rgba(34, 211, 238, 0.85)";
-      ctx.strokeStyle = "#facc15";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(0, -14);
-      ctx.lineTo(10, 0);
-      ctx.lineTo(0, 14);
-      ctx.lineTo(-10, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-
-      // 7. Tilting balance beam
+      // 6 & 7. Tilting balance beam, Centre balance indicator & Fragile glowing crystal
       ctx.save();
       ctx.translate(w / 2, h - 54);
       // Fulcrum
@@ -1159,6 +1173,13 @@
       ctx.fill();
 
       ctx.rotate(this.beamAngle);
+      // Centre balance zone indicator
+      ctx.fillStyle = "rgba(52, 211, 153, 0.22)";
+      ctx.fillRect(-32, -8, 64, 16);
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-32, -8, 64, 16);
+
       ctx.strokeStyle = "#22d3ee";
       ctx.lineWidth = 5;
       ctx.beginPath();
@@ -1170,7 +1191,50 @@
       ctx.arc(-150, 0, 6, 0, Math.PI * 2);
       ctx.arc(150, 0, 6, 0, Math.PI * 2);
       ctx.fill();
+
+      // Fragile glowing crystal riding on the beam
+      const unstable = Math.abs(this.crystalPos) > 70 || this.crystalStability < 40;
+      ctx.save();
+      ctx.translate(this.crystalPos, -16);
+      ctx.fillStyle = unstable ? "rgba(244, 63, 94, 0.9)" : "rgba(34, 211, 238, 0.9)";
+      ctx.strokeStyle = unstable ? "#facc15" : "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(0, 14);
+      ctx.lineTo(-10, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
       ctx.restore();
+      ctx.restore();
+
+      // Stability percentage, Beam angle indicator & Balance warning
+      const deg = ((this.beamAngle * 180) / Math.PI).toFixed(1);
+      ctx.fillStyle = "rgba(10, 14, 28, 0.8)";
+      ctx.strokeStyle = this.crystalStability < 40 ? "#f43f5e" : "rgba(52, 211, 153, 0.5)";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(18, 18, 178, 34);
+      ctx.strokeRect(18, 18, 178, 34);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 9px Segoe UI, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`STABILITY: ${Math.round(this.crystalStability)}%  |  ANGLE: ${deg}°`, 26, 31);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
+      ctx.fillRect(26, 37, 162, 7);
+      ctx.fillStyle = this.crystalStability >= 60 ? "#34d399" : this.crystalStability >= 35 ? "#facc15" : "#f43f5e";
+      ctx.fillRect(26, 37, (162 * this.crystalStability) / 100, 7);
+
+      if (Math.abs(this.crystalPos) > 70 || this.crystalStability < 40) {
+        if (Math.floor(this.envTime * 6) % 2 === 0) {
+          ctx.fillStyle = "#f43f5e";
+          ctx.font = "bold 12px Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("⚠ BALANCE WARNING: STABILIZE CRYSTAL", w / 2, h - 98);
+        }
+      }
 
       // 8. Umbra quadrupole controller (left) & 9. Penumbra quadrupole controller (right)
       this._renderQuadrupoleController(
