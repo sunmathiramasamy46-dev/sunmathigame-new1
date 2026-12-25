@@ -237,7 +237,7 @@
     constructor() {
       this.levels = [
         { id: 1, name: "FIRST LIGHT", targetShards: 10, targetIons: 8, spawnInterval: 1.5, speed: 75, betaChance: 0.2 },
-        { id: 2, name: "MAGNETIC DRIFT", targetShards: 18, targetIons: 15, spawnInterval: 1.1, speed: 105, betaChance: 0.4 },
+        { id: 2, name: "SHADOW APPROACH", targetShards: 16, targetIons: 12, spawnInterval: 1.15, speed: 98, betaChance: 0.4 },
         { id: 3, name: "QUADRUPOLE SHEAR", targetShards: 24, targetIons: 20, spawnInterval: 0.9, speed: 125, betaChance: 0.5 },
         { id: 4, name: "PENUMBRA SURGE", targetShards: 30, targetIons: 25, spawnInterval: 0.75, speed: 145, betaChance: 0.5 },
         { id: 5, name: "ECLIPSE SINGULARITY", targetShards: 38, targetIons: 30, spawnInterval: 0.62, speed: 165, betaChance: 0.5 }
@@ -806,10 +806,12 @@
       this.player.x = Math.max(28, Math.min(this.canvas.width - 28, this.player.x));
       this.player.y = Math.max(28, Math.min(this.canvas.height - 28, this.player.y));
 
-      // Tilting balance beam responds to player horizontal position + interactive slider
+      // Tilting balance beam responds to player horizontal position + interactive slider (+ Level 2+ shadow tilt)
+      const shadowTilt = level.id >= 2 ? Math.sin(this.envTime * 0.8) * 0.045 : 0;
       const targetBeamAngle =
         ((this.player.x - this.canvas.width / 2) / (this.canvas.width / 2)) * 0.18 +
-        (this.sliderValue - 0.5) * 0.25;
+        (this.sliderValue - 0.5) * 0.25 +
+        shadowTilt;
       this.beamAngle += (targetBeamAngle - this.beamAngle) * Math.min(1, dt * 6);
 
       if (this.feedbackTimer > 0) {
@@ -917,9 +919,9 @@
       this.particles.update(dt);
       this.stateManager.syncHUD(level.id, this.levelManager.total);
 
-      // Check level completion (shards cleared OR Level 1 8-ion tutorial objective)
-      const level1Done = level.id === 1 && this.ionsDelivered >= this.targetIons;
-      if (level1Done || (this.clearedInLevel >= level.targetShards && this.shards.length === 0)) {
+      // Check level completion (shards cleared OR Level 1/2 ion delivery objective)
+      const ionObjectiveDone = (level.id === 1 || level.id === 2) && this.ionsDelivered >= this.targetIons;
+      if (ionObjectiveDone || (this.clearedInLevel >= level.targetShards && this.shards.length === 0)) {
         this.audio.playLevelClear();
         if (this.levelManager.hasNext()) {
           document.getElementById("level-complete-title").textContent = `SECTOR 0${level.id} COMPLETE`;
@@ -960,8 +962,9 @@
       if (adjusting && this.energy > 0) {
         this.energy = Math.max(0, this.energy - dt * 11);
       } else {
-        // Passive energy recovery when not adjusting
-        this.energy = Math.min(100, this.energy + dt * 8);
+        // Limited energy recovery in Level 2+
+        const recoveryRate = this.levelManager.current.id >= 2 ? 5 : 8;
+        this.energy = Math.min(100, this.energy + dt * recoveryRate);
       }
 
       this.fieldStrength = Math.round(
@@ -1209,7 +1212,20 @@
       ctx.arc(ex, ey, 68, 0, Math.PI * 2);
       ctx.fill();
 
-      // Eclipsing lunar disc
+      // Darkening observatory & moving solar penumbra in Level 2+
+      if (this.levelManager.current.id >= 2) {
+        ctx.fillStyle = "rgba(4, 3, 14, 0.28)";
+        ctx.fillRect(0, 0, w, h);
+
+        const penX = w / 2 + Math.sin(this.envTime * 0.65) * 140;
+        const penGrad = ctx.createRadialGradient(penX, 110, 20, penX, 110, 190);
+        penGrad.addColorStop(0, "rgba(168, 85, 247, 0.22)");
+        penGrad.addColorStop(1, "rgba(4, 3, 14, 0)");
+        ctx.fillStyle = penGrad;
+        ctx.beginPath();
+        ctx.arc(penX, 110, 190, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = "#050711";
       ctx.beginPath();
       ctx.arc(ex + Math.sin(this.envTime * 0.35) * 4, ey, 26, 0, Math.PI * 2);
