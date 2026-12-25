@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>G1349: ECLIPSE QUADRUPOLE</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="hud-bar" aria-label="Game Status">
+      <div class="hud-group">
+        <span class="hud-label">SECTOR</span>
+        <span id="hud-level" class="hud-value">01 / 05</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">SCORE</span>
+        <span id="hud-score" class="hud-value">000000</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">POLARITY</span>
+        <span id="hud-polarity" class="hud-value polarity-alpha">ALPHA (+)</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">INTEGRITY</span>
+        <div class="integrity-track" aria-label="Core Integrity">
+          <div id="hud-integrity-bar" class="integrity-fill"></div>
+        </div>
+      </div>
+      <button id="btn-pause" class="hud-btn" type="button" title="Pause (P / Esc)">PAUSE</button>
+    </header>
+
+    <main class="stage-wrapper">
+      <canvas id="game-canvas" width="960" height="600"></canvas>
+
+      <!-- Menu Overlay -->
+      <section id="overlay-menu" class="overlay active menu-overlay" aria-label="Main Menu">
+        <canvas id="menu-bg-canvas" aria-hidden="true"></canvas>
+        <div class="menu-shell">
+          <div class="menu-header">
+            <p class="eyebrow">ORBITAL OBSERVATORY // SECTOR G1349</p>
+            <h1 class="game-title">ECLIPSE QUADRUPOLE</h1>
+            <p class="menu-tagline">MAGNETIC CORE DEFENSE &amp; POLARITY ALIGNMENT</p>
+          </div>
+
+          <nav class="menu-nav" aria-label="Main Menu Navigation">
+            <button id="btn-start" class="menu-btn menu-btn-primary" type="button">
+              <span class="btn-glow"></span>
+              <span class="btn-text">PLAY GAME</span>
+              <span class="btn-tag">SECTOR 01</span>
+            </button>
+            <button id="btn-levels" class="menu-btn" type="button">
+              <span class="btn-text">LEVEL SELECTION</span>
+              <span class="btn-tag">05 SECTORS</span>
+            </button>
+            <button id="btn-howto" class="menu-btn" type="button">
+              <span class="btn-text">HOW TO PLAY</span>
+              <span class="btn-tag">BRIEFING</span>
+            </button>
+            <button id="btn-settings" class="menu-btn" type="button">
+              <span class="btn-text">SETTINGS</span>
+              <span class="btn-tag">SYSTEM</span>
+            </button>
+            <button id="btn-credits" class="menu-btn" type="button">
+              <span class="btn-text">CREDITS</span>
+              <span class="btn-tag">G1349</span>
+            </button>
+          </nav>
+        </div>
+      </section>
+
+      <!-- Level Selection Overlay -->
+      <section id="overlay-levels" class="overlay modal-overlay" aria-label="Level Selection">
+        <div class="panel modal-panel">
+          <p class="eyebrow">ORBITAL CHART</p>
+          <h2>SELECT SECTOR</h2>
+          <div id="level-grid" class="level-grid"></div>
+          <button id="btn-levels-back" class="secondary-btn" type="button">BACK TO MENU</button>
+        </div>
+      </section>
+
+      <!-- How To Play Overlay -->
+      <section id="overlay-howto" class="overlay modal-overlay" aria-label="How to Play">
+        <div class="panel modal-panel">
+          <p class="eyebrow">TACTICAL BRIEFING</p>
+          <h2>HOW TO PLAY</h2>
+          <p class="subtitle">
+            Neutralize incoming Eclipse Shards before they breach your Quadrupole Core.
+            Match your pulse polarity (<span class="polarity-alpha">ALPHA +</span> or
+            <span class="polarity-beta">BETA -</span>) to destroy shards; mismatched pulses only deflect them.
+          </p>
+          <div class="controls-grid">
+            <div><strong>WASD / Arrows</strong><span>Move Quadrupole Core</span></div>
+            <div><strong>Mouse</strong><span>Aim Emitter</span></div>
+            <div><strong>Left Click / Space</strong><span>Fire Polarity Pulse</span></div>
+            <div><strong>Right Click / Shift / E</strong><span>Invert Polarity</span></div>
+          </div>
+          <button id="btn-howto-back" class="primary-btn" type="button">UNDERSTOOD</button>
+        </div>
+      </section>
+
+      <!-- Settings Overlay -->
+      <section id="overlay-settings" class="overlay modal-overlay" aria-label="Settings">
+        <div class="panel modal-panel">
+          <p class="eyebrow">SYSTEM CONFIGURATION</p>
+          <h2>SETTINGS</h2>
+          <div class="settings-list">
+            <label class="setting-row">
+              <span>Synthesized Audio (SFX)</span>
+              <input id="setting-sfx" type="checkbox" checked />
+            </label>
+            <label class="setting-row">
+              <span>High-Density Starfield</span>
+              <input id="setting-stars" type="checkbox" checked />
+            </label>
+            <label class="setting-row">
+              <span>Particle Bursts</span>
+              <input id="setting-particles" type="checkbox" checked />
+            </label>
+          </div>
+          <button id="btn-settings-back" class="primary-btn" type="button">SAVE &amp; RETURN</button>
+        </div>
+      </section>
+
+      <!-- Credits Overlay -->
+      <section id="overlay-credits" class="overlay modal-overlay" aria-label="Credits">
+        <div class="panel modal-panel">
+          <p class="eyebrow">PROJECT ARCHIVE</p>
+          <h2>CREDITS</h2>
+          <div class="credits-box">
+            <p><strong>G1349: ECLIPSE QUADRUPOLE</strong></p>
+            <p>Game Design &amp; Architecture — Eclipse Quadrupole Studio</p>
+            <p>Engine — Pure HTML5 Canvas, CSS3 &amp; Vanilla JavaScript</p>
+            <p>Audio — Web Audio API Procedural Synthesizer</p>
+          </div>
+          <button id="btn-credits-back" class="secondary-btn" type="button">BACK TO MENU</button>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="overlay-pause" class="overlay" aria-label="Paused">
+        <div class="panel">
+          <h2>SEQUENCE PAUSED</h2>
+          <p class="subtitle">Quadrupole field suspended.</p>
+          <div class="btn-row">
+            <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+            <button id="btn-restart-pause" class="secondary-btn" type="button">RESTART</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Complete Overlay -->
+      <section id="overlay-level" class="overlay" aria-label="Sector Cleared">
+        <div class="panel">
+          <p class="eyebrow">SECTOR STABILIZED</p>
+          <h2 id="level-complete-title">SECTOR 01 COMPLETE</h2>
+          <p id="level-complete-stats" class="subtitle">Score: 0</p>
+          <button id="btn-next-level" class="primary-btn" type="button">NEXT SECTOR</button>
+        </div>
+      </section>
+
+      <!-- Game Over / Victory Overlay -->
+      <section id="overlay-gameover" class="overlay" aria-label="Game Over">
+        <div class="panel">
+          <p id="gameover-eyebrow" class="eyebrow">CORE BREACH</p>
+          <h2 id="gameover-title">ECLIPSE COLLAPSE</h2>
+          <p id="gameover-stats" class="subtitle">Final Score: 0</p>
+          <button id="btn-retry" class="primary-btn" type="button">RE-INITIALIZE</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
