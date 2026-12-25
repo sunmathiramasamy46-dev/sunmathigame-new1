@@ -240,7 +240,7 @@
         { id: 2, name: "SHADOW APPROACH", targetShards: 16, targetIons: 12, spawnInterval: 1.15, speed: 98, betaChance: 0.4 },
         { id: 3, name: "TWIN ECLIPSE", targetShards: 22, targetIons: 16, spawnInterval: 0.9, speed: 120, betaChance: 0.5 },
         { id: 4, name: "COSMIC INSTABILITY", targetShards: 28, targetIons: 20, spawnInterval: 0.75, speed: 145, betaChance: 0.5 },
-        { id: 5, name: "ECLIPSE SINGULARITY", targetShards: 38, targetIons: 30, spawnInterval: 0.62, speed: 165, betaChance: 0.5 }
+        { id: 5, name: "FINAL ECLIPSE", targetShards: 36, targetIons: 25, spawnInterval: 0.62, speed: 165, betaChance: 0.5 }
       ];
       this.currentIndex = 0;
     }
@@ -808,13 +808,15 @@
 
       // Tilting balance beam responds to player horizontal position + interactive slider (+ Level 2/3 shadow tilt)
       const shadowTilt =
-        level.id >= 4
-          ? Math.sin(this.envTime * 1.9) * 0.11
-          : level.id === 3
-            ? Math.sin(this.envTime * 1.25) * 0.085
-            : level.id === 2
-              ? Math.sin(this.envTime * 0.8) * 0.045
-              : 0;
+        level.id >= 5
+          ? Math.sin(this.envTime * 2.4) * 0.135
+          : level.id === 4
+            ? Math.sin(this.envTime * 1.9) * 0.11
+            : level.id === 3
+              ? Math.sin(this.envTime * 1.25) * 0.085
+              : level.id === 2
+                ? Math.sin(this.envTime * 0.8) * 0.045
+                : 0;
       const targetBeamAngle =
         ((this.player.x - this.canvas.width / 2) / (this.canvas.width / 2)) * 0.18 +
         (this.sliderValue - 0.5) * 0.25 +
@@ -926,8 +928,8 @@
       this.particles.update(dt);
       this.stateManager.syncHUD(level.id, this.levelManager.total);
 
-      // Check level completion (shards cleared OR Level 1-4 ion delivery objective)
-      const ionObjectiveDone = level.id <= 4 && this.ionsDelivered >= this.targetIons;
+      // Check level completion (shards cleared OR Level 1-5 ion delivery objective)
+      const ionObjectiveDone = level.id <= 5 && this.ionsDelivered >= this.targetIons;
       if (ionObjectiveDone || (this.clearedInLevel >= level.targetShards && this.shards.length === 0)) {
         this.audio.playLevelClear();
         if (this.levelManager.hasNext()) {
@@ -1031,11 +1033,13 @@
       this.ionSpawnTimer -= dt;
       if (this.ionSpawnTimer <= 0 && this.ions.length < 18) {
         this.ionSpawnTimer = 0.28;
+        const lvl = this.levelManager.current.id;
+        const stream = lvl >= 5 ? Math.floor(Math.random() * 3) : lvl >= 3 && Math.random() < 0.5 ? 1 : 0;
         this.ions.push({
           t: 0,
-          speed: 0.22 + this.levelManager.current.id * 0.03,
+          speed: 0.22 + lvl * 0.03,
           phase: Math.random() * Math.PI * 2,
-          stream: this.levelManager.current.id >= 3 && Math.random() < 0.5 ? 1 : 0
+          stream
         });
       }
 
@@ -1102,12 +1106,13 @@
       }
       ctx.restore();
 
-      // 3. Ion particles moving through the winding tube (dual streams in Level 3+)
+      // 3. Ion particles moving through the winding tube (up to 3 streams in Level 5)
       const scatter = ((100 - this.focusAccuracy) / 100) * 26;
       for (const ion of this.ions) {
         const pt = this._getTubePoint(ion.stream === 1 ? 1 - ion.t : ion.t, w);
-        const offsetY = Math.sin(this.envTime * 8 + ion.phase) * scatter;
-        ctx.fillStyle = ion.stream === 1 ? "#facc15" : aligned ? "#38bdf8" : "#fb7185";
+        const offsetY = Math.sin(this.envTime * 8 + ion.phase) * scatter + (ion.stream === 2 ? -10 : 0);
+        ctx.fillStyle =
+          ion.stream === 2 ? "#a855f7" : ion.stream === 1 ? "#facc15" : aligned ? "#38bdf8" : "#fb7185";
         ctx.beginPath();
         ctx.arc(pt.x, pt.y + offsetY, 3.6, 0, Math.PI * 2);
         ctx.fill();
@@ -1226,16 +1231,17 @@
         }
       }
 
-      // 2. Solar eclipse system (upper center)
+      // 2. Solar eclipse system (upper center — massive golden corona in Level 5)
       const ex = w / 2;
       const ey = 92;
-      const corona = ctx.createRadialGradient(ex, ey, 22, ex, ey, 68);
-      corona.addColorStop(0, "rgba(250, 204, 21, 0.9)");
-      corona.addColorStop(0.45, "rgba(249, 115, 22, 0.35)");
+      const coronaRadius = this.levelManager.current.id === 5 ? 96 : 68;
+      const corona = ctx.createRadialGradient(ex, ey, 22, ex, ey, coronaRadius);
+      corona.addColorStop(0, "rgba(250, 204, 21, 0.95)");
+      corona.addColorStop(0.45, "rgba(249, 115, 22, 0.4)");
       corona.addColorStop(1, "rgba(168, 85, 247, 0)");
       ctx.fillStyle = corona;
       ctx.beginPath();
-      ctx.arc(ex, ey, 68, 0, Math.PI * 2);
+      ctx.arc(ex, ey, coronaRadius, 0, Math.PI * 2);
       ctx.fill();
 
       // Darkening observatory & moving solar penumbra in Level 2+ (crimson-purple in Level 4+)
