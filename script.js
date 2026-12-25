@@ -94,6 +94,7 @@
       this.onPulseCallback = null;
       this.onInvertCallback = null;
       this.onPauseCallback = null;
+      this.onRestartCallback = null;
 
       this._bindEvents();
     }
@@ -114,6 +115,9 @@
         }
         if ((code === "KeyP" || code === "Escape") && !e.repeat && this.onPauseCallback) {
           this.onPauseCallback();
+        }
+        if (code === "KeyR" && !e.repeat && this.onRestartCallback) {
+          this.onRestartCallback();
         }
       });
 
@@ -496,6 +500,10 @@
       this.envTime = 0;
       this.beamAngle = 0;
       this.crystalProgress = 0;
+      this.sliderValue = 0.5; // 0..1 interactive alignment slider
+      this.draggingSlider = false;
+      this.controlFeedback = "";
+      this.feedbackTimer = 0;
 
       this.spawnedInLevel = 0;
       this.clearedInLevel = 0;
@@ -613,6 +621,65 @@
       this.input.onPauseCallback = () => {
         this.togglePause();
       };
+
+      this.input.onRestartCallback = () => {
+        if (
+          this.stateManager.state === GAME_STATES.PLAYING ||
+          this.stateManager.state === GAME_STATES.PAUSED ||
+          this.stateManager.state === GAME_STATES.GAME_OVER
+        ) {
+          this.startNewGame(this.levelManager.currentIndex);
+          this._showFeedback("SECTOR RESTARTED (R)");
+        }
+      };
+
+      // Interactive canvas panels, switch, and alignment slider
+      this.canvas.addEventListener("mousedown", (e) => {
+        if (this.stateManager.state !== GAME_STATES.PLAYING || e.button !== 0) return;
+        const { x, y } = this.input.mouse;
+
+        // Umbra control panel (left: x 12..92, y 190..265)
+        if (x >= 12 && x <= 92 && y >= 190 && y <= 265) {
+          this.stateManager.polarity = POLARITY.ALPHA;
+          this.audio.playInvert();
+          this.stateManager.syncHUD(this.levelManager.current.id, this.levelManager.total);
+          this._showFeedback("UMBRA ALPHA (+) SELECTED");
+          return;
+        }
+
+        // Penumbra control panel (right: x w-92..w-12, y 190..265)
+        if (x >= this.canvas.width - 92 && x <= this.canvas.width - 12 && y >= 190 && y <= 265) {
+          this.stateManager.polarity = POLARITY.BETA;
+          this.audio.playInvert();
+          this.stateManager.syncHUD(this.levelManager.current.id, this.levelManager.total);
+          this._showFeedback("PENUMBRA BETA (-) SELECTED");
+          return;
+        }
+
+        // Interactive alignment slider (x: w/2 - 110 .. w/2 + 110, y: h - 34 .. h - 14)
+        const sx = this.canvas.width / 2 - 110;
+        const sy = this.canvas.height - 24;
+        if (x >= sx - 10 && x <= sx + 230 && y >= sy - 14 && y <= sy + 14) {
+          this.draggingSlider = true;
+          this.sliderValue = Math.max(0, Math.min(1, (x - sx) / 220));
+          this._showFeedback(`ALIGNMENT TRIM: ${Math.round(this.sliderValue * 100)}%`);
+        }
+      });
+
+      this.canvas.addEventListener("mousemove", () => {
+        if (!this.draggingSlider) return;
+        const sx = this.canvas.width / 2 - 110;
+        this.sliderValue = Math.max(0, Math.min(1, (this.input.mouse.x - sx) / 220));
+      });
+
+      window.addEventListener("mouseup", () => {
+        this.draggingSlider = false;
+      });
+    }
+
+    _showFeedback(text) {
+      this.controlFeedback = text;
+      this.feedbackTimer = 1.4;
     }
 
     startNewGame(startIndex = 0) {
@@ -716,9 +783,15 @@
       this.player.x = Math.max(28, Math.min(this.canvas.width - 28, this.player.x));
       this.player.y = Math.max(28, Math.min(this.canvas.height - 28, this.player.y));
 
-      // Tilting balance beam responds to player horizontal position
-      const targetBeamAngle = ((this.player.x - this.canvas.width / 2) / (this.canvas.width / 2)) * 0.22;
+      // Tilting balance beam responds to player horizontal position + interactive slider
+      const targetBeamAngle =
+        ((this.player.x - this.canvas.width / 2) / (this.canvas.width / 2)) * 0.18 +
+        (this.sliderValue - 0.5) * 0.25;
       this.beamAngle += (targetBeamAngle - this.beamAngle) * Math.min(1, dt * 6);
+
+      if (this.feedbackTimer > 0) {
+        this.feedbackTimer -= dt;
+      }
 
       // Aim toward mouse
       this.player.angle = Math.atan2(
@@ -1109,6 +1182,38 @@
       ctx.restore();
 
       this.particles.render(ctx);
+
+      // Interactive Alignment Slider (bottom center)
+      const sx = w / 2 - 110;
+      const sy = h - 24;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(sx, sy - 4, 220, 8);
+      ctx.strokeRect(sx, sy - 4, 220, 8);
+
+      const thumbX = sx + this.sliderValue * 220;
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(thumbX, sy, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Beginner-friendly Control Instructions bar
+      ctx.fillStyle = "rgba(148, 163, 184, 0.8)";
+      ctx.font = "11px Segoe UI, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("WASD/Arrows: Move & Balance  |  Space/Click: Pulse  |  E/Shift/Right-Click: Polarity  |  P: Pause  |  R: Restart", 14, h - 8);
+
+      // Visual feedback toast
+      if (this.feedbackTimer > 0 && this.controlFeedback) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, this.feedbackTimer);
+        ctx.fillStyle = "#facc15";
+        ctx.font = "bold 12px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(this.controlFeedback, w / 2, 26);
+        ctx.restore();
+      }
     }
 
     _loop(timestamp) {
