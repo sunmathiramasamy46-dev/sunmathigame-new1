@@ -579,3 +579,21 @@ body {
   color: var(--text-muted);
   border-color: rgba(148, 163, 184, 0.25);
 }
+
+/* Phase 15: Level Transition, Victory & Failure Animations */
+.overlay.active .panel {
+  animation: menuFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#overlay-gameover.active .panel {
+  animation: victoryPulse 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes victoryPulse {
+  from {
+    box-shadow: 0 0 28px rgba(34, 211, 238, 0.25);
+  }
+  to {
+    box-shadow: 0 0 52px rgba(250, 204, 21, 0.4);
+  }
+}

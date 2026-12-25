@@ -887,6 +887,11 @@
     _update(dt) {
       this.envTime += dt;
 
+      for (const star of this.stars) {
+        star.x -= (0.4 + star.r * 0.6) * dt * 12;
+        if (star.x < 0) star.x = this.canvas.width;
+      }
+
       for (const c of this.celestials) {
         c.x += c.speed * dt;
         if (c.x > this.canvas.width + 40) c.x = -40;
@@ -1337,6 +1342,11 @@
       }
 
       // Moving celestial objects
+      for (const star of this.stars) {
+        star.x -= (0.4 + star.r * 0.6) * dt * 12;
+        if (star.x < 0) star.x = this.canvas.width;
+      }
+
       for (const c of this.celestials) {
         const cg = ctx.createRadialGradient(c.x - c.r * 0.3, c.y - c.r * 0.3, 2, c.x, c.y, c.r);
         cg.addColorStop(0, "#ffffff");
@@ -1472,10 +1482,29 @@
       ctx.arc(150, 0, 6, 0, Math.PI * 2);
       ctx.fill();
 
-      // Fragile glowing crystal riding on the beam
+      // Energy beam effect between crystal and core when aligned
+      if (this.focusAccuracy >= 70 && this.stateManager.state === GAME_STATES.PLAYING) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(34, 211, 238, 0.22)";
+        ctx.lineWidth = 2 + Math.sin(this.envTime * 8) * 1;
+        ctx.beginPath();
+        ctx.moveTo(w / 2 + this.crystalPos, h - 70);
+        ctx.lineTo(this.player.x, this.player.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Fragile glowing crystal riding on the beam + Crystal glow
       const unstable = Math.abs(this.crystalPos) > 70 || this.crystalStability < 40;
       ctx.save();
       ctx.translate(this.crystalPos, -16);
+      const cGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
+      cGlow.addColorStop(0, unstable ? "rgba(244, 63, 94, 0.55)" : "rgba(34, 211, 238, 0.55)");
+      cGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = cGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 24, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = unstable ? "rgba(244, 63, 94, 0.9)" : "rgba(34, 211, 238, 0.9)";
       ctx.strokeStyle = unstable ? "#facc15" : "#ffffff";
       ctx.lineWidth = 1.5;
