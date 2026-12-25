@@ -634,8 +634,9 @@
       this.spawnTimer = 0;
       this.lastTime = 0;
 
-      // Load saved level progress
+      // Load saved level progress & settings
       this.progress = this._loadProgress();
+      this._loadSettings();
       this._bindUI();
       this._bindInputActions();
       this.stateManager.syncHUD(1, this.levelManager.total);
@@ -659,14 +660,72 @@
     _loadProgress() {
       try {
         const raw = localStorage.getItem("g1349_progress");
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.unlocked === "number") {
+            return {
+              unlocked: Math.max(1, Math.min(5, parsed.unlocked)),
+              stars: parsed.stars || {},
+              highScores: parsed.highScores || {},
+              completed: parsed.completed || {}
+            };
+          }
+        }
       } catch (e) {}
-      return { unlocked: 1, stars: {} };
+      return { unlocked: 1, stars: {}, highScores: {}, completed: {} };
     }
 
     _saveProgress() {
       try {
         localStorage.setItem("g1349_progress", JSON.stringify(this.progress));
+      } catch (e) {}
+    }
+
+    _loadSettings() {
+      try {
+        const raw = localStorage.getItem("g1349_settings");
+        if (!raw) return;
+        const s = JSON.parse(raw);
+        if (typeof s.sfxEnabled === "boolean") {
+          this.audio.enabled = s.sfxEnabled;
+          document.getElementById("setting-sfx").checked = s.sfxEnabled;
+        }
+        if (typeof s.sfxVolume === "number") {
+          this.audio.sfxVolume = s.sfxVolume;
+          document.getElementById("setting-sfx-vol").value = Math.round(s.sfxVolume * 100);
+        }
+        if (typeof s.musicVolume === "number") {
+          this.audio.musicVolume = s.musicVolume;
+          document.getElementById("setting-music-vol").value = Math.round(s.musicVolume * 100);
+        }
+        if (typeof s.muted === "boolean") {
+          this.audio.muted = s.muted;
+          document.getElementById("btn-mute").textContent = s.muted ? "🔇" : "🔊";
+        }
+        if (typeof s.particlesEnabled === "boolean") {
+          this.particlesEnabled = s.particlesEnabled;
+          document.getElementById("setting-particles").checked = s.particlesEnabled;
+        }
+        if (typeof s.highStars === "boolean") {
+          document.getElementById("setting-stars").checked = s.highStars;
+          this.stars = this._createStarfield(s.highStars ? 95 : 35);
+        }
+      } catch (e) {}
+    }
+
+    _saveSettings() {
+      try {
+        localStorage.setItem(
+          "g1349_settings",
+          JSON.stringify({
+            sfxEnabled: this.audio.enabled,
+            sfxVolume: this.audio.sfxVolume,
+            musicVolume: this.audio.musicVolume,
+            muted: this.audio.muted,
+            particlesEnabled: this.particlesEnabled,
+            highStars: document.getElementById("setting-stars").checked
+          })
+        );
       } catch (e) {}
     }
 
@@ -740,13 +799,24 @@
         const highStars = document.getElementById("setting-stars").checked;
         this.stars = this._createStarfield(highStars ? 95 : 35);
         this.audio.playClick();
+        this._saveSettings();
         closeModals();
+      });
+
+      document.getElementById("btn-reset-progress").addEventListener("click", () => {
+        if (window.confirm("Reset all unlocked sectors, stars, and high scores?")) {
+          this.progress = { unlocked: 1, stars: {}, highScores: {}, completed: {} };
+          this._saveProgress();
+          this._renderLevelGrid(closeModals);
+          this.audio.playClick();
+        }
       });
 
       document.getElementById("btn-mute").addEventListener("click", (e) => {
         this.audio.unlock();
         const muted = this.audio.toggleMute();
         e.currentTarget.textContent = muted ? "🔇" : "🔊";
+        this._saveSettings();
       });
 
       document.getElementById("btn-credits").addEventListener("click", () => openModal("overlay-credits"));
@@ -776,8 +846,16 @@
       });
 
       document.getElementById("btn-retry").addEventListener("click", () => {
-        this.startNewGame(0);
+        this.startNewGame(this.levelManager.currentIndex);
       });
+
+      const returnToMenu = () => {
+        this.audio.playClick();
+        this.stateManager.setState(GAME_STATES.MENU);
+      };
+      document.getElementById("btn-menu-pause").addEventListener("click", returnToMenu);
+      document.getElementById("btn-menu-level").addEventListener("click", returnToMenu);
+      document.getElementById("btn-menu-gameover").addEventListener("click", returnToMenu);
     }
 
     _bindInputActions() {
@@ -1121,8 +1199,18 @@
       const ionObjectiveDone = level.id <= 5 && this.ionsDelivered >= this.targetIons;
       if (ionObjectiveDone || (this.clearedInLevel >= level.targetShards && this.shards.length === 0)) {
         this.audio.playLevelClear();
+        const stabilityBonus = Math.round(this.crystalStability * 3);
+        const energyBonus = Math.round(this.energy * 2);
+        const timeBonus = Math.max(0, Math.round((60 - this.missionTime) * 5));
+        this.stateManager.score += stabilityBonus + energyBonus + timeBonus;
+
         const earnedStars = this.crystalStability >= 80 ? 3 : this.crystalStability >= 50 ? 2 : 1;
         this.progress.stars[level.id] = Math.max(this.progress.stars[level.id] || 0, earnedStars);
+        this.progress.completed[level.id] = true;
+        this.progress.highScores[level.id] = Math.max(
+          this.progress.highScores[level.id] || 0,
+          this.stateManager.score
+        );
         if (level.id >= this.progress.unlocked && level.id < this.levelManager.total) {
           this.progress.unlocked = level.id + 1;
         }
@@ -1132,8 +1220,10 @@
         });
 
         if (this.levelManager.hasNext()) {
-          document.getElementById("level-complete-title").textContent = `SECTOR 0${level.id} COMPLETE`;
-          document.getElementById("level-complete-stats").textContent = `${level.name} — Score: ${this.stateManager.score}`;
+          const starStr = "★".repeat(earnedStars) + "☆".repeat(3 - earnedStars);
+          document.getElementById("level-complete-title").textContent = `SECTOR 0${level.id} COMPLETE ${starStr}`;
+          document.getElementById("level-complete-stats").textContent =
+            `${level.name} — Score: ${this.stateManager.score} (Stability +${stabilityBonus}, Energy +${energyBonus}, Time +${timeBonus})`;
           this.stateManager.setState(GAME_STATES.LEVEL_COMPLETE);
         } else {
           this._triggerGameOver(true);

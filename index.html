@@ -150,7 +150,10 @@
               <input id="setting-particles" type="checkbox" checked />
             </label>
           </div>
-          <button id="btn-settings-back" class="primary-btn" type="button">SAVE &amp; RETURN</button>
+          <div class="btn-row">
+            <button id="btn-settings-back" class="primary-btn" type="button">SAVE &amp; RETURN</button>
+            <button id="btn-reset-progress" class="secondary-btn" type="button">RESET PROGRESS</button>
+          </div>
         </div>
       </section>
 
@@ -177,6 +180,7 @@
           <div class="btn-row">
             <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
             <button id="btn-restart-pause" class="secondary-btn" type="button">RESTART</button>
+            <button id="btn-menu-pause" class="secondary-btn" type="button">MAIN MENU</button>
           </div>
         </div>
       </section>
@@ -187,7 +191,10 @@
           <p class="eyebrow">SECTOR STABILIZED</p>
           <h2 id="level-complete-title">SECTOR 01 COMPLETE</h2>
           <p id="level-complete-stats" class="subtitle">Score: 0</p>
-          <button id="btn-next-level" class="primary-btn" type="button">NEXT SECTOR</button>
+          <div class="btn-row">
+            <button id="btn-next-level" class="primary-btn" type="button">NEXT SECTOR</button>
+            <button id="btn-menu-level" class="secondary-btn" type="button">MAIN MENU</button>
+          </div>
         </div>
       </section>
 
@@ -197,7 +204,10 @@
           <p id="gameover-eyebrow" class="eyebrow">CORE BREACH</p>
           <h2 id="gameover-title">ECLIPSE COLLAPSE</h2>
           <p id="gameover-stats" class="subtitle">Final Score: 0</p>
-          <button id="btn-retry" class="primary-btn" type="button">RE-INITIALIZE</button>
+          <div class="btn-row">
+            <button id="btn-retry" class="primary-btn" type="button">RE-INITIALIZE</button>
+            <button id="btn-menu-gameover" class="secondary-btn" type="button">MAIN MENU</button>
+          </div>
         </div>
       </section>
     </main>
