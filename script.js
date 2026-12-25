@@ -501,6 +501,11 @@
       this.beamAngle = 0;
       this.crystalProgress = 0;
       this.sliderValue = 0.5; // 0..1 interactive alignment slider
+      this.umbraField = 0.5;
+      this.penumbraField = 0.5;
+      this.focusAccuracy = 100;
+      this.ions = [];
+      this.ionSpawnTimer = 0;
       this.draggingSlider = false;
       this.controlFeedback = "";
       this.feedbackTimer = 0;
@@ -793,6 +798,8 @@
         this.feedbackTimer -= dt;
       }
 
+      this._updateIons(dt);
+
       // Aim toward mouse
       this.player.angle = Math.atan2(
         this.input.mouse.y - this.player.y,
@@ -908,6 +915,111 @@
       }
       stats.textContent = `Final Score: ${this.stateManager.score}`;
       this.stateManager.setState(victory ? GAME_STATES.VICTORY : GAME_STATES.GAME_OVER);
+    }
+
+    _updateIons(dt) {
+      // Adjust Umbra (A/D) and Penumbra (W/S) quadrupole fields
+      if (this.input.keys.has("KeyA")) this.umbraField = Math.max(0, this.umbraField - dt * 0.6);
+      if (this.input.keys.has("KeyD")) this.umbraField = Math.min(1, this.umbraField + dt * 0.6);
+      if (this.input.keys.has("KeyW")) this.penumbraField = Math.min(1, this.penumbraField + dt * 0.6);
+      if (this.input.keys.has("KeyS")) this.penumbraField = Math.max(0, this.penumbraField - dt * 0.6);
+
+      // Compute target alignment & focus accuracy (0..100%)
+      const target = 0.5 + Math.sin(this.envTime * 0.35) * 0.18;
+      const combined = (this.umbraField + this.penumbraField + this.sliderValue) / 3;
+      const error = Math.abs(combined - target);
+      const rawAccuracy = Math.max(0, Math.min(100, 100 - error * 220));
+      this.focusAccuracy += (rawAccuracy - this.focusAccuracy) * Math.min(1, dt * 5);
+
+      // Spawn ions into the winding transportation tube
+      this.ionSpawnTimer -= dt;
+      if (this.ionSpawnTimer <= 0 && this.ions.length < 18) {
+        this.ionSpawnTimer = 0.28;
+        this.ions.push({
+          t: 0,
+          speed: 0.22 + this.levelManager.current.id * 0.03,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      const w = this.canvas.width;
+      for (let i = this.ions.length - 1; i >= 0; i--) {
+        const ion = this.ions[i];
+        ion.t += ion.speed * dt;
+        if (ion.t >= 1) {
+          this.ions.splice(i, 1);
+          if (this.focusAccuracy >= 70) {
+            this.stateManager.score += 15;
+            if (this.particlesEnabled) {
+              this.particles.emit(w / 2, 462, "#22d3ee", 4);
+            }
+          } else if (this.particlesEnabled) {
+            this.particles.emit(w - 92, 258, "#f43f5e", 4);
+          }
+        }
+      }
+    }
+
+    _getTubePoint(t, w) {
+      // Piecewise cubic bezier matching the winding ion transportation tube
+      if (t < 0.5) {
+        const u = t * 2;
+        const m = 1 - u;
+        const x = m * m * m * 92 + 3 * m * m * u * 260 + 3 * m * u * u * 340 + u * u * u * (w / 2);
+        const y = m * m * m * 258 + 3 * m * m * u * 170 + 3 * m * u * u * 420 + u * u * u * 465;
+        return { x, y };
+      }
+      const u = (t - 0.5) * 2;
+      const m = 1 - u;
+      const x = m * m * m * (w / 2) + 3 * m * m * u * 620 + 3 * m * u * u * 700 + u * u * u * (w - 92);
+      const y = m * m * m * 465 + 3 * m * m * u * 420 + 3 * m * u * u * 170 + u * u * u * 258;
+      return { x, y };
+    }
+
+    _renderIonsAndFocus(ctx, w, h) {
+      const aligned = this.focusAccuracy >= 70;
+      const fieldColor = aligned ? "rgba(34, 211, 238, 0.22)" : "rgba(244, 63, 94, 0.22)";
+
+      // 6. Energy field around central crystal target
+      ctx.save();
+      ctx.strokeStyle = aligned ? "#22d3ee" : "#f43f5e";
+      ctx.fillStyle = fieldColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(w / 2, 462, 34 + Math.sin(this.envTime * 4) * 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // 3. Ion particles moving through the winding tube
+      const scatter = ((100 - this.focusAccuracy) / 100) * 26;
+      for (const ion of this.ions) {
+        const pt = this._getTubePoint(ion.t, w);
+        const offsetY = Math.sin(this.envTime * 8 + ion.phase) * scatter;
+        ctx.fillStyle = aligned ? "#38bdf8" : "#fb7185";
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y + offsetY, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 7. Focus Accuracy Indicator (top-right of canvas)
+      const fx = w - 185;
+      const fy = 18;
+      ctx.fillStyle = "rgba(10, 14, 28, 0.8)";
+      ctx.strokeStyle = aligned ? "rgba(34, 211, 238, 0.5)" : "rgba(244, 63, 94, 0.6)";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(fx, fy, 168, 34);
+      ctx.strokeRect(fx, fy, 168, 34);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 9px Segoe UI, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`FOCUS ACCURACY: ${Math.round(this.focusAccuracy)}%`, fx + 8, fy + 13);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
+      ctx.fillRect(fx + 8, fy + 19, 152, 7);
+      ctx.fillStyle = aligned ? "#22d3ee" : this.focusAccuracy >= 45 ? "#facc15" : "#f43f5e";
+      ctx.fillRect(fx + 8, fy + 19, (152 * this.focusAccuracy) / 100, 7);
     }
 
     _renderEnvironment(ctx, w, h) {
@@ -1087,6 +1199,8 @@
         ctx.arc(px, py, 1.8, 0, Math.PI * 2);
         ctx.fill();
       }
+
+      this._renderIonsAndFocus(ctx, w, h);
     }
 
     _renderQuadrupoleController(ctx, x, y, label, color, active) {
