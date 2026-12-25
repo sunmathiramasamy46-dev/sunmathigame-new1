@@ -236,11 +236,11 @@
   class LevelManager {
     constructor() {
       this.levels = [
-        { id: 1, name: "ORBITAL THRESHOLD", targetShards: 12, spawnInterval: 1.35, speed: 85, betaChance: 0.25 },
-        { id: 2, name: "MAGNETIC DRIFT", targetShards: 18, spawnInterval: 1.1, speed: 105, betaChance: 0.4 },
-        { id: 3, name: "QUADRUPOLE SHEAR", targetShards: 24, spawnInterval: 0.9, speed: 125, betaChance: 0.5 },
-        { id: 4, name: "PENUMBRA SURGE", targetShards: 30, spawnInterval: 0.75, speed: 145, betaChance: 0.5 },
-        { id: 5, name: "ECLIPSE SINGULARITY", targetShards: 38, spawnInterval: 0.62, speed: 165, betaChance: 0.5 }
+        { id: 1, name: "FIRST LIGHT", targetShards: 10, targetIons: 8, spawnInterval: 1.5, speed: 75, betaChance: 0.2 },
+        { id: 2, name: "MAGNETIC DRIFT", targetShards: 18, targetIons: 15, spawnInterval: 1.1, speed: 105, betaChance: 0.4 },
+        { id: 3, name: "QUADRUPOLE SHEAR", targetShards: 24, targetIons: 20, spawnInterval: 0.9, speed: 125, betaChance: 0.5 },
+        { id: 4, name: "PENUMBRA SURGE", targetShards: 30, targetIons: 25, spawnInterval: 0.75, speed: 145, betaChance: 0.5 },
+        { id: 5, name: "ECLIPSE SINGULARITY", targetShards: 38, targetIons: 30, spawnInterval: 0.62, speed: 165, betaChance: 0.5 }
       ];
       this.currentIndex = 0;
     }
@@ -715,10 +715,11 @@
       this.crystalStability = 100;
       this.energy = 100;
       this.ionsDelivered = 0;
-      this.targetIons = 15 + this.levelManager.current.id * 5;
+      this.targetIons = this.levelManager.current.targetIons;
       this.fieldStrength = 100;
       this.eclipseProgress = 0;
       this.missionTime = 0;
+      this.tutorialStep = 0;
 
       this.stateManager.setState(GAME_STATES.PLAYING);
       this.stateManager.syncHUD(this.levelManager.current.id, this.levelManager.total);
@@ -819,6 +820,15 @@
       this._updateCrystal(dt);
       this._updateResources(dt);
 
+      // Level 1 interactive tutorial progression
+      if (level.id === 1) {
+        if (this.tutorialStep === 0 && (Math.abs(move.dx) > 0 || Math.abs(move.dy) > 0)) {
+          this.tutorialStep = 1;
+        } else if (this.tutorialStep === 1 && this.focusAccuracy >= 70) {
+          this.tutorialStep = 2;
+        }
+      }
+
       // Aim toward mouse
       this.player.angle = Math.atan2(
         this.input.mouse.y - this.player.y,
@@ -907,8 +917,9 @@
       this.particles.update(dt);
       this.stateManager.syncHUD(level.id, this.levelManager.total);
 
-      // Check level completion
-      if (this.clearedInLevel >= level.targetShards && this.shards.length === 0) {
+      // Check level completion (shards cleared OR Level 1 8-ion tutorial objective)
+      const level1Done = level.id === 1 && this.ionsDelivered >= this.targetIons;
+      if (level1Done || (this.clearedInLevel >= level.targetShards && this.shards.length === 0)) {
         this.audio.playLevelClear();
         if (this.levelManager.hasNext()) {
           document.getElementById("level-complete-title").textContent = `SECTOR 0${level.id} COMPLETE`;
@@ -1124,6 +1135,25 @@
         ctx.font = "bold 11px Segoe UI, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText("⚠ LOW ENERGY: RELEASE ADJUSTMENTS TO RECHARGE", w / 2, 44);
+      }
+
+      // Level 1 Interactive Tutorial Banner
+      if (this.levelManager.current.id === 1 && this.stateManager.state === GAME_STATES.PLAYING) {
+        const steps = [
+          "STEP 1/3: Use WASD or Arrow Keys to move & keep the crystal centered.",
+          "STEP 2/3: Drag the bottom slider or press A/D & W/S until Focus Accuracy >= 70%.",
+          `STEP 3/3: Keep aligned! Deliver ${this.targetIons} ions (${this.ionsDelivered}/${this.targetIons}) to complete First Light.`
+        ];
+        const msg = steps[Math.min(2, this.tutorialStep)];
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(w / 2 - 250, 148, 500, 28);
+        ctx.strokeRect(w / 2 - 250, 148, 500, 28);
+        ctx.fillStyle = "#e0f2fe";
+        ctx.font = "bold 11px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(msg, w / 2, 166);
       }
     }
 
