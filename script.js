@@ -488,7 +488,14 @@
 
       this.pulses = [];
       this.shards = [];
-      this.stars = this._createStarfield(75);
+      this.stars = this._createStarfield(90);
+      this.celestials = [
+        { x: 160, y: 95, r: 16, speed: 8, color: "#38bdf8", ring: false },
+        { x: 790, y: 120, r: 22, speed: -6, color: "#a855f7", ring: true }
+      ];
+      this.envTime = 0;
+      this.beamAngle = 0;
+      this.crystalProgress = 0;
 
       this.spawnedInLevel = 0;
       this.clearedInLevel = 0;
@@ -689,6 +696,15 @@
     }
 
     _update(dt) {
+      this.envTime += dt;
+      this.crystalProgress = (this.crystalProgress + dt * 0.14) % 1;
+
+      for (const c of this.celestials) {
+        c.x += c.speed * dt;
+        if (c.x > this.canvas.width + 40) c.x = -40;
+        if (c.x < -40) c.x = this.canvas.width + 40;
+      }
+
       if (this.stateManager.state !== GAME_STATES.PLAYING) return;
 
       const level = this.levelManager.current;
@@ -699,6 +715,10 @@
       this.player.y += move.dy * this.player.speed * dt;
       this.player.x = Math.max(28, Math.min(this.canvas.width - 28, this.player.x));
       this.player.y = Math.max(28, Math.min(this.canvas.height - 28, this.player.y));
+
+      // Tilting balance beam responds to player horizontal position
+      const targetBeamAngle = ((this.player.x - this.canvas.width / 2) / (this.canvas.width / 2)) * 0.22;
+      this.beamAngle += (targetBeamAngle - this.beamAngle) * Math.min(1, dt * 6);
 
       // Aim toward mouse
       this.player.angle = Math.atan2(
@@ -817,29 +837,215 @@
       this.stateManager.setState(victory ? GAME_STATES.VICTORY : GAME_STATES.GAME_OVER);
     }
 
-    _render() {
-      const ctx = this.ctx;
-      const w = this.canvas.width;
-      const h = this.canvas.height;
-
-      ctx.fillStyle = "#050811";
+    _renderEnvironment(ctx, w, h) {
+      // 1. Space background + twinkling stars
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, "#040610");
+      bg.addColorStop(0.55, "#090f24");
+      bg.addColorStop(1, "#120a24");
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      // Starfield
       for (const star of this.stars) {
-        ctx.fillStyle = `rgba(226, 232, 240, ${star.alpha})`;
+        const twinkle = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(this.envTime * 2 + star.x));
+        ctx.fillStyle = `rgba(226, 232, 240, ${star.alpha * twinkle})`;
         ctx.beginPath();
         ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Subtle orbital grid
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.06)";
-      ctx.lineWidth = 1;
+      // Moving celestial objects
+      for (const c of this.celestials) {
+        const cg = ctx.createRadialGradient(c.x - c.r * 0.3, c.y - c.r * 0.3, 2, c.x, c.y, c.r);
+        cg.addColorStop(0, "#ffffff");
+        cg.addColorStop(0.45, c.color);
+        cg.addColorStop(1, "#0f172a");
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+        ctx.fill();
+        if (c.ring) {
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.rotate(-0.25);
+          ctx.strokeStyle = "rgba(250, 204, 21, 0.45)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, c.r * 1.7, c.r * 0.4, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // 2. Solar eclipse system (upper center)
+      const ex = w / 2;
+      const ey = 92;
+      const corona = ctx.createRadialGradient(ex, ey, 22, ex, ey, 68);
+      corona.addColorStop(0, "rgba(250, 204, 21, 0.9)");
+      corona.addColorStop(0.45, "rgba(249, 115, 22, 0.35)");
+      corona.addColorStop(1, "rgba(168, 85, 247, 0)");
+      ctx.fillStyle = corona;
       ctx.beginPath();
-      ctx.arc(w / 2, h / 2, 140, 0, Math.PI * 2);
-      ctx.arc(w / 2, h / 2, 260, 0, Math.PI * 2);
+      ctx.arc(ex, ey, 68, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eclipsing lunar disc
+      ctx.fillStyle = "#050711";
+      ctx.beginPath();
+      ctx.arc(ex + Math.sin(this.envTime * 0.35) * 4, ey, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.85)";
+      ctx.lineWidth = 1.5;
       ctx.stroke();
+
+      // 3. Futuristic observatory dome
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(w / 2, h + 40, w * 0.48, Math.PI * 1.08, Math.PI * 1.92);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(168, 85, 247, 0.16)";
+      ctx.lineWidth = 1;
+      for (let i = -2; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo(w / 2 + i * 160, h);
+        ctx.quadraticCurveTo(w / 2 + i * 90, 80, w / 2, 18);
+        ctx.stroke();
+      }
+
+      // 4. Observatory balconies (left & right)
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.strokeStyle = "rgba(59, 130, 246, 0.45)";
+      ctx.lineWidth = 1.5;
+      // Left balcony
+      ctx.fillRect(0, 250, 92, 16);
+      ctx.strokeRect(0, 250, 92, 16);
+      // Right balcony
+      ctx.fillRect(w - 92, 250, 92, 16);
+      ctx.strokeRect(w - 92, 250, 92, 16);
+
+      // 5. Winding ion transportation tube
+      ctx.save();
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.28)";
+      ctx.lineWidth = 14;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(92, 258);
+      ctx.bezierCurveTo(260, 170, 340, 420, w / 2, 465);
+      ctx.bezierCurveTo(620, 420, 700, 170, w - 92, 258);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(168, 85, 247, 0.55)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([12, 16]);
+      ctx.lineDashOffset = -this.envTime * 48;
+      ctx.stroke();
+      ctx.restore();
+
+      // 6. Glowing crystal payload (travels along central chamber)
+      const cx = w / 2 + Math.sin(this.envTime * 0.9) * 110;
+      const cy = 462 + Math.cos(this.envTime * 1.8) * 6;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.fillStyle = "rgba(34, 211, 238, 0.85)";
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(0, 14);
+      ctx.lineTo(-10, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // 7. Tilting balance beam
+      ctx.save();
+      ctx.translate(w / 2, h - 54);
+      // Fulcrum
+      ctx.fillStyle = "rgba(168, 85, 247, 0.7)";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-14, 22);
+      ctx.lineTo(14, 22);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.rotate(this.beamAngle);
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(-150, 0);
+      ctx.lineTo(150, 0);
+      ctx.stroke();
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(-150, 0, 6, 0, Math.PI * 2);
+      ctx.arc(150, 0, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 8. Umbra quadrupole controller (left) & 9. Penumbra quadrupole controller (right)
+      this._renderQuadrupoleController(
+        ctx,
+        52,
+        226,
+        "UMBRA",
+        "#a855f7",
+        this.stateManager.polarity === POLARITY.ALPHA
+      );
+      this._renderQuadrupoleController(
+        ctx,
+        w - 52,
+        226,
+        "PENUMBRA",
+        "#facc15",
+        this.stateManager.polarity === POLARITY.BETA
+      );
+
+      // 10. Ambient energy particles
+      for (let i = 0; i < 14; i++) {
+        const px = ((i * 73 + this.envTime * 22) % (w - 40)) + 20;
+        const py = h - ((i * 47 + this.envTime * 35) % (h - 40)) - 20;
+        ctx.fillStyle = i % 2 === 0 ? "rgba(34, 211, 238, 0.35)" : "rgba(250, 204, 21, 0.3)";
+        ctx.beginPath();
+        ctx.arc(px, py, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    _renderQuadrupoleController(ctx, x, y, label, color, active) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(this.envTime * (active ? 1.4 : 0.5));
+      ctx.strokeStyle = color;
+      ctx.lineWidth = active ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 16, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        ctx.fillStyle = active ? "#ffffff" : color;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * 16, Math.sin(a) * 16, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      ctx.fillStyle = color;
+      ctx.font = "bold 9px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(label, x, y + 28);
+    }
+
+    _render() {
+      const ctx = this.ctx;
+      const w = this.canvas.width;
+      const h = this.canvas.height;
+
+      this._renderEnvironment(ctx, w, h);
 
       // Pulses
       for (const p of this.pulses) {
