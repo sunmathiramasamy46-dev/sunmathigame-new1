@@ -692,6 +692,10 @@
         this.togglePause();
       });
 
+      document.getElementById("btn-restart-hud").addEventListener("click", () => {
+        this.startNewGame(this.levelManager.currentIndex);
+      });
+
       document.getElementById("btn-resume").addEventListener("click", () => {
         this.togglePause();
       });
@@ -1021,6 +1025,26 @@
 
       this.particles.update(dt);
       this.stateManager.syncHUD(level.id, this.levelManager.total);
+
+      // Sync extended Phase 14 HUD telemetry
+      const objEl = document.getElementById("hud-objective");
+      const energyBar = document.getElementById("hud-energy-bar");
+      const energyVal = document.getElementById("hud-energy-val");
+      const ionsEl = document.getElementById("hud-ions");
+      const fieldEl = document.getElementById("hud-field");
+      const eclipseEl = document.getElementById("hud-eclipse");
+      const timerEl = document.getElementById("hud-timer");
+      if (objEl) objEl.textContent = `DELIVER ${this.targetIons} IONS`;
+      if (energyBar) energyBar.style.width = `${Math.round(this.energy)}%`;
+      if (energyVal) energyVal.textContent = `${Math.round(this.energy)}%`;
+      if (ionsEl) ionsEl.textContent = `${this.ionsDelivered} / ${this.targetIons}`;
+      if (fieldEl) fieldEl.textContent = `${this.fieldStrength}%`;
+      if (eclipseEl) eclipseEl.textContent = `${Math.round(this.eclipseProgress)}%`;
+      if (timerEl) {
+        const m = String(Math.floor(this.missionTime / 60)).padStart(2, "0");
+        const s = String(Math.floor(this.missionTime % 60)).padStart(2, "0");
+        timerEl.textContent = `${m}:${s}`;
+      }
 
       // Check level completion (shards cleared OR Level 1-5 ion delivery objective)
       const ionObjectiveDone = level.id <= 5 && this.ionsDelivered >= this.targetIons;

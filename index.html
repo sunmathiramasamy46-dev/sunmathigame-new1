@@ -10,24 +10,47 @@
   <div id="app">
     <header class="hud-bar" aria-label="Game Status">
       <div class="hud-group">
-        <span class="hud-label">SECTOR</span>
+        <span class="hud-label">🛸 SECTOR</span>
         <span id="hud-level" class="hud-value">01 / 05</span>
       </div>
       <div class="hud-group">
-        <span class="hud-label">SCORE</span>
+        <span class="hud-label">🎯 OBJECTIVE</span>
+        <span id="hud-objective" class="hud-value">DELIVER 8 IONS</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">⚡ ENERGY</span>
+        <div class="integrity-track"><div id="hud-energy-bar" class="integrity-fill"></div></div>
+        <span id="hud-energy-val" class="hud-value">100%</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">💠 IONS</span>
+        <span id="hud-ions" class="hud-value">0 / 8</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">💎 STABILITY</span>
+        <div class="integrity-track"><div id="hud-integrity-bar" class="integrity-fill"></div></div>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">🧲 FIELD</span>
+        <span id="hud-field" class="hud-value polarity-alpha">100%</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">🌒 ECLIPSE</span>
+        <span id="hud-eclipse" class="hud-value">0%</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">⏱ TIME</span>
+        <span id="hud-timer" class="hud-value">00:00</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">★ SCORE</span>
         <span id="hud-score" class="hud-value">000000</span>
       </div>
+      <span id="hud-polarity" class="hud-value polarity-alpha" style="display:none">ALPHA (+)</span>
       <div class="hud-group">
-        <span class="hud-label">POLARITY</span>
-        <span id="hud-polarity" class="hud-value polarity-alpha">ALPHA (+)</span>
+        <button id="btn-pause" class="hud-btn" type="button" title="Pause (P / Esc)">PAUSE</button>
+        <button id="btn-restart-hud" class="hud-btn" type="button" title="Restart (R)">RESTART</button>
       </div>
-      <div class="hud-group">
-        <span class="hud-label">INTEGRITY</span>
-        <div class="integrity-track" aria-label="Core Integrity">
-          <div id="hud-integrity-bar" class="integrity-fill"></div>
-        </div>
-      </div>
-      <button id="btn-pause" class="hud-btn" type="button" title="Pause (P / Esc)">PAUSE</button>
     </header>
 
     <main class="stage-wrapper">
