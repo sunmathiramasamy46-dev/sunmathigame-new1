@@ -238,7 +238,7 @@
       this.levels = [
         { id: 1, name: "FIRST LIGHT", targetShards: 10, targetIons: 8, spawnInterval: 1.5, speed: 75, betaChance: 0.2 },
         { id: 2, name: "SHADOW APPROACH", targetShards: 16, targetIons: 12, spawnInterval: 1.15, speed: 98, betaChance: 0.4 },
-        { id: 3, name: "QUADRUPOLE SHEAR", targetShards: 24, targetIons: 20, spawnInterval: 0.9, speed: 125, betaChance: 0.5 },
+        { id: 3, name: "TWIN ECLIPSE", targetShards: 22, targetIons: 16, spawnInterval: 0.9, speed: 120, betaChance: 0.5 },
         { id: 4, name: "PENUMBRA SURGE", targetShards: 30, targetIons: 25, spawnInterval: 0.75, speed: 145, betaChance: 0.5 },
         { id: 5, name: "ECLIPSE SINGULARITY", targetShards: 38, targetIons: 30, spawnInterval: 0.62, speed: 165, betaChance: 0.5 }
       ];
@@ -806,8 +806,13 @@
       this.player.x = Math.max(28, Math.min(this.canvas.width - 28, this.player.x));
       this.player.y = Math.max(28, Math.min(this.canvas.height - 28, this.player.y));
 
-      // Tilting balance beam responds to player horizontal position + interactive slider (+ Level 2+ shadow tilt)
-      const shadowTilt = level.id >= 2 ? Math.sin(this.envTime * 0.8) * 0.045 : 0;
+      // Tilting balance beam responds to player horizontal position + interactive slider (+ Level 2/3 shadow tilt)
+      const shadowTilt =
+        level.id >= 3
+          ? Math.sin(this.envTime * 1.25) * 0.085
+          : level.id === 2
+            ? Math.sin(this.envTime * 0.8) * 0.045
+            : 0;
       const targetBeamAngle =
         ((this.player.x - this.canvas.width / 2) / (this.canvas.width / 2)) * 0.18 +
         (this.sliderValue - 0.5) * 0.25 +
@@ -919,8 +924,8 @@
       this.particles.update(dt);
       this.stateManager.syncHUD(level.id, this.levelManager.total);
 
-      // Check level completion (shards cleared OR Level 1/2 ion delivery objective)
-      const ionObjectiveDone = (level.id === 1 || level.id === 2) && this.ionsDelivered >= this.targetIons;
+      // Check level completion (shards cleared OR Level 1/2/3 ion delivery objective)
+      const ionObjectiveDone = level.id <= 3 && this.ionsDelivered >= this.targetIons;
       if (ionObjectiveDone || (this.clearedInLevel >= level.targetShards && this.shards.length === 0)) {
         this.audio.playLevelClear();
         if (this.levelManager.hasNext()) {
@@ -1020,7 +1025,8 @@
         this.ions.push({
           t: 0,
           speed: 0.22 + this.levelManager.current.id * 0.03,
-          phase: Math.random() * Math.PI * 2
+          phase: Math.random() * Math.PI * 2,
+          stream: this.levelManager.current.id >= 3 && Math.random() < 0.5 ? 1 : 0
         });
       }
 
@@ -1065,23 +1071,34 @@
       const aligned = this.focusAccuracy >= 70;
       const fieldColor = aligned ? "rgba(34, 211, 238, 0.22)" : "rgba(244, 63, 94, 0.22)";
 
-      // 6. Energy field around central crystal target
+      // 6. Rotating Energy field around central crystal target
       ctx.save();
+      ctx.translate(w / 2, 462);
+      ctx.rotate(this.envTime * (this.levelManager.current.id >= 3 ? 1.5 : 0.4));
       ctx.strokeStyle = aligned ? "#22d3ee" : "#f43f5e";
       ctx.fillStyle = fieldColor;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(w / 2, 462, 34 + Math.sin(this.envTime * 4) * 3, 0, Math.PI * 2);
+      ctx.arc(0, 0, 34 + Math.sin(this.envTime * 4) * 3, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      if (this.levelManager.current.id >= 3) {
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2;
+          ctx.fillStyle = "#facc15";
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * 36, Math.sin(a) * 36, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
       ctx.restore();
 
-      // 3. Ion particles moving through the winding tube
+      // 3. Ion particles moving through the winding tube (dual streams in Level 3+)
       const scatter = ((100 - this.focusAccuracy) / 100) * 26;
       for (const ion of this.ions) {
-        const pt = this._getTubePoint(ion.t, w);
+        const pt = this._getTubePoint(ion.stream === 1 ? 1 - ion.t : ion.t, w);
         const offsetY = Math.sin(this.envTime * 8 + ion.phase) * scatter;
-        ctx.fillStyle = aligned ? "#38bdf8" : "#fb7185";
+        ctx.fillStyle = ion.stream === 1 ? "#facc15" : aligned ? "#38bdf8" : "#fb7185";
         ctx.beginPath();
         ctx.arc(pt.x, pt.y + offsetY, 3.6, 0, Math.PI * 2);
         ctx.fill();
