@@ -502,6 +502,12 @@
       this.crystalPos = 0; // -135..135 along beam
       this.crystalVel = 0;
       this.crystalStability = 100;
+      this.energy = 100;
+      this.ionsDelivered = 0;
+      this.targetIons = 20;
+      this.fieldStrength = 100;
+      this.eclipseProgress = 0;
+      this.missionTime = 0;
       this.sliderValue = 0.5; // 0..1 interactive alignment slider
       this.umbraField = 0.5;
       this.penumbraField = 0.5;
@@ -707,6 +713,12 @@
       this.crystalPos = 0;
       this.crystalVel = 0;
       this.crystalStability = 100;
+      this.energy = 100;
+      this.ionsDelivered = 0;
+      this.targetIons = 15 + this.levelManager.current.id * 5;
+      this.fieldStrength = 100;
+      this.eclipseProgress = 0;
+      this.missionTime = 0;
 
       this.stateManager.setState(GAME_STATES.PLAYING);
       this.stateManager.syncHUD(this.levelManager.current.id, this.levelManager.total);
@@ -727,6 +739,7 @@
       const speed = 520;
       const angle = this.player.angle;
       const polarity = this.stateManager.polarity;
+      this.energy = Math.max(0, this.energy - 2.5);
 
       this.pulses.push({
         x: this.player.x + Math.cos(angle) * (this.player.radius + 6),
@@ -804,6 +817,7 @@
 
       this._updateIons(dt);
       this._updateCrystal(dt);
+      this._updateResources(dt);
 
       // Aim toward mouse
       this.player.angle = Math.atan2(
@@ -922,6 +936,28 @@
       this.stateManager.setState(victory ? GAME_STATES.VICTORY : GAME_STATES.GAME_OVER);
     }
 
+    _updateResources(dt) {
+      this.missionTime += dt;
+      this.eclipseProgress = Math.min(100, (this.missionTime / 60) * 100);
+
+      const adjusting =
+        this.input.keys.has("KeyA") ||
+        this.input.keys.has("KeyD") ||
+        this.input.keys.has("KeyW") ||
+        this.input.keys.has("KeyS");
+
+      if (adjusting && this.energy > 0) {
+        this.energy = Math.max(0, this.energy - dt * 11);
+      } else {
+        // Passive energy recovery when not adjusting
+        this.energy = Math.min(100, this.energy + dt * 8);
+      }
+
+      this.fieldStrength = Math.round(
+        Math.max(15, this.energy * 0.65 + this.focusAccuracy * 0.35)
+      );
+    }
+
     _updateCrystal(dt) {
       // Smooth incline physics: crystal slides along the tilting beam
       const gravityAccel = Math.sin(this.beamAngle) * 340;
@@ -981,7 +1017,10 @@
         if (ion.t >= 1) {
           this.ions.splice(i, 1);
           if (this.focusAccuracy >= 70) {
-            this.stateManager.score += 15;
+            this.ionsDelivered += 1;
+            this.energy = Math.min(100, this.energy + 4);
+            const efficiencyBonus = this.energy >= 60 ? 25 : 15;
+            this.stateManager.score += efficiencyBonus;
             if (this.particlesEnabled) {
               this.particles.emit(w / 2, 462, "#22d3ee", 4);
             }
@@ -1052,6 +1091,40 @@
       ctx.fillRect(fx + 8, fy + 19, 152, 7);
       ctx.fillStyle = aligned ? "#22d3ee" : this.focusAccuracy >= 45 ? "#facc15" : "#f43f5e";
       ctx.fillRect(fx + 8, fy + 19, (152 * this.focusAccuracy) / 100, 7);
+
+      // Resource Telemetry Panel (top-right, below Focus Accuracy)
+      const rx = w - 185;
+      const ry = 58;
+      ctx.fillStyle = "rgba(10, 14, 28, 0.8)";
+      ctx.strokeStyle = this.energy < 25 ? "#f43f5e" : "rgba(168, 85, 247, 0.45)";
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(rx, ry, 168, 66);
+      ctx.strokeRect(rx, ry, 168, 66);
+
+      const mins = String(Math.floor(this.missionTime / 60)).padStart(2, "0");
+      const secs = String(Math.floor(this.missionTime % 60)).padStart(2, "0");
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "bold 9px Segoe UI, sans-serif";
+      ctx.fillText(`ENERGY: ${Math.round(this.energy)}%   |   TIME: ${mins}:${secs}`, rx + 8, ry + 14);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
+      ctx.fillRect(rx + 8, ry + 19, 152, 5);
+      ctx.fillStyle = this.energy < 25 ? "#f43f5e" : "#facc15";
+      ctx.fillRect(rx + 8, ry + 19, (152 * this.energy) / 100, 5);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillText(`IONS: ${this.ionsDelivered}/${this.targetIons}   |   FIELD: ${this.fieldStrength}%`, rx + 8, ry + 38);
+      ctx.fillText(`ECLIPSE: ${Math.round(this.eclipseProgress)}%`, rx + 8, ry + 54);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
+      ctx.fillRect(rx + 74, ry + 48, 86, 5);
+      ctx.fillStyle = "#a855f7";
+      ctx.fillRect(rx + 74, ry + 48, (86 * this.eclipseProgress) / 100, 5);
+
+      if (this.energy < 25 && Math.floor(this.envTime * 5) % 2 === 0) {
+        ctx.fillStyle = "#f43f5e";
+        ctx.font = "bold 11px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("⚠ LOW ENERGY: RELEASE ADJUSTMENTS TO RECHARGE", w / 2, 44);
+      }
     }
 
     _renderEnvironment(ctx, w, h) {
